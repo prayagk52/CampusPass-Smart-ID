@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>CampusPass · Attendance simulator</title>
+  <meta name="description" content="Try simulated NFC attendance checks and library loans with fictional student cards.">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#5046e8">
+  <link rel="icon" href="icon.svg">
+  <link rel="preload" as="font" type="font/woff" href="fonts/700Bold.woff" crossorigin>
+  <link rel="preload" as="image" href="reader.svg">
+  <link rel="stylesheet" href="ui.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <header id="nav"></header>
+  <main id="app" class="wrap"></main>
+  <footer class="wrap" id="foot"></footer>
+  <dialog id="dialog" aria-labelledby="modal-title"></dialog>
+  <div id="live" role="status" aria-live="polite" class="sr"></div>
+  <div id="toast" role="status" hidden></div>
+  <noscript>Enable JavaScript to simulate a card tap.</noscript>
+</body>
+</html>
