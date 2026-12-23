@@ -1,0 +1,1 @@
+@vladmandic/face-api 1.7.15, MIT. Browser build and face detection, landmark and recognition models from the npm distribution. See LICENSE.txt and https://github.com/vladmandic/face-api
