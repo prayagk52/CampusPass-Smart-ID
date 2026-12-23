@@ -18,6 +18,38 @@ async function api(op:string,data:Row={}){
   if(!r.ok)throw Error(result.error||'Could not connect to student records.')
   return result
 }
+async function session(action: string, data: Row = {}) {
+  const response = await fetch('/api/session', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Campus': 'portal' },
+    body: JSON.stringify({ action, ...data }),
+  })
+  if (!response.ok) {
+    const result = await response.json() as { error?: string }
+    throw Error(result.error || 'Could not update your session.')
+  }
+  window.location.reload()
+}
+function SignIn() {
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState('')
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    const values = formData(event)
+    setFailure('')
+    setBusy(true)
+    try { await session('login', values) }
+    catch (cause) { setFailure(error(cause)); setBusy(false) }
+  }
+  return <section className="surface pad" style={{maxWidth:420,margin:'3rem auto'}}>
+    <h1>Sign in to CampusPass</h1>
+    <form className="stack space" onSubmit={submit}>
+      <Label name="email" label="Email" type="email" max={180} autoComplete="username" required/>
+      <Label name="password" label="Password" type="password" max={256} autoComplete="current-password" required/>
+      <Notice>{failure}</Notice>
+      <button className="primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+    </form>
+  </section>
+}
 function Notice({children,good=false}:{children:ReactNode,good?:boolean}){
   return children?<div role="status" className={'notice '+(good?'good':'')}>{good?<CircleCheck/>:<CircleAlert/>}<span>{children}</span></div>:null
 }
@@ -49,6 +81,7 @@ export default function Portal(){
  if(user?.role==='Student')tabs.push(['My dashboard',IdCard])
  if(staff||user?.role==='Reader')tabs.push(['Attendance',ScanLine])
  if(user?.role==='Admin')tabs.push(['Access',ShieldUser])
+ async function signOut(){try{await session('logout')}catch(cause){setErr(error(cause));setPanel('')}}
  function navigate(t:string){setTab(t);setEditing(false);setRecord(null);setErr('');window.scrollTo(0,0)}
  const load=useCallback(async(id:string)=>{try{setErr('');const data=await api('profile',{id});setRecord(data)}catch(e){setErr(error(e))}},[])
  useEffect(()=>{if(user?.role==='Student')void load(user.id)},[user,load,revision])
@@ -63,9 +96,10 @@ export default function Portal(){
    {user&&<button className="account" onClick={()=>setPanel('Account')}><span className="avatar">{user.email[0].toUpperCase()}</span><span>{user.role==='Unlinked'?'Account':user.role}</span></button>}</div>
   </div></header>
   <main className="container">
-    {err&&<div className="recover"><Notice>{err}</Notice><a className="btn" href="/signin-with-chatgpt?return_to=/" target="_top">Sign in</a><button onClick={()=>location.reload()}>Retry</button></div>}
+    {!user&&err==='Sign in to open CampusPass.'&&<SignIn/>}
+    {err&&err!=='Sign in to open CampusPass.'&&<div className="recover"><Notice>{err}</Notice><button onClick={()=>location.reload()}>Retry</button></div>}
     {!user&&!err&&<Busy/>}
-    {user?.role==='Unlinked'&&<div className="surface blank"><LockKeyhole size={38}/><h2>Your account is not linked</h2><p>Ask your college office to link {user.email} to your student record or assign your staff role.</p><a className="btn" href="/signout-with-chatgpt?return_to=/" target="_top">Switch account</a></div>}
+    {user?.role==='Unlinked'&&<div className="surface blank"><LockKeyhole size={38}/><h2>Your account is not linked</h2><p>Ask your college office to link {user.email} to your student record or assign your staff role.</p><button onClick={signOut}>Switch account</button></div>}
     {staff&&tab==='Students'&&<div hidden={!!record}><Directory key={revision} manager={manager} user={user!} open={open} add={()=>setEditing(true)}/></div>}
     {record&&<Profile s={record} manager={manager} student={user?.role==='Student'} back={()=>{setRecord(null);setErr('')}} edit={()=>setEditing(true)} refresh={()=>load(record.id)} notify={notify}/>}
     {tab==='My dashboard'&&!record&&!err&&<Busy/>}
@@ -75,7 +109,7 @@ export default function Portal(){
   <footer className="container line"><span><LockKeyhole/> Private portal</span><a href="/demo/index.html">Try the simulator</a></footer>
   {editing&&manager&&<Editor record={record||{}} close={()=>setEditing(false)} saved={saved}/>}
   {panel==='QR'&&<Modal title="Student portal QR" close={()=>setPanel('')}><div className="qr"><img src="/portal.svg" alt="Scan to open CampusPass sign-in"/><h3>Scan to open CampusPass</h3><p>Sign in with the account linked to your record. The QR code contains only the portal address.</p><a className="btn primary" download="CampusPass-QR.svg" href="/portal.svg"><Download/>Save QR code</a></div></Modal>}
-  {panel==='Account'&&<Modal title="Your account" close={()=>setPanel('')}><p>{user?.email}</p><h3 className="space">{user?.role} {user?.scope&&' · '+user.scope}</h3><a className="btn space" href="/signout-with-chatgpt?return_to=/" target="_top"><LogOut/>Sign out</a></Modal>}
+  {panel==='Account'&&<Modal title="Your account" close={()=>setPanel('')}><p>{user?.email}</p><h3 className="space">{user?.role} {user?.scope&&' · '+user.scope}</h3><button className="space" onClick={signOut}><LogOut/>Sign out</button></Modal>}
   {toast&&<div className="toast" role="status"><CircleCheck/>{toast}</div>}
  </>
 }

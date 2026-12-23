@@ -1,0 +1,1647 @@
+diff --git a/README.md b/README.md
+index b9b754d..1b8f24a 100644
+--- a/README.md
++++ b/README.md
+@@ -1,189 +1,39 @@
+ # CampusPass — Smart NFC ID
+ 
+-A college project prototype for NFC student identification, attendance with one-to-one face verification, permanent student and alumni records, fees, and library loans.
++CampusPass is a college project for student registration, role-based access, NFC attendance, fee records, and library loans. It uses React, a Vinext API, and a D1 database.
+ 
+-## Features
+-- Student registration, searchable active/alumni directory and personal dashboard.
+-- Admin, principal, teacher, student and room-scoped reader access.
+-- Card enrolment and camera verification against the enrolled student, with a blink prompt.
+-- Classroom and schedule validation; both verified entry and exit are required.
+-- Fee balance, book issue/return and overdue tracking.
+-- A fictional-data attendance simulator independent of the real database.
+-- QR link to the original privately hosted portal.
+-
+-## Stack and structure
+-
+-| Path | Purpose |
++| Part | Source |
+ | --- | --- |
+-| `app/page.tsx`, `app/globals.css` | React portal and responsive UI |
+-| `app/reader.ts` | Web NFC and local camera feature extraction |
+-| `app/api/registry/route.ts` | Authenticated API |
+-| `lib/registry.mjs` | Access checks and business logic |
+-| `db/schema.ts`, `drizzle/` | D1 database schema and SQL migration |
+-| `public/demo/` | Synthetic-data simulator |
+-| `public/vision/` | Generic face-api model and license (no enrolled/student data) |
+-| `tests/` | Automated logic tests using synthetic values |
++| Dashboard and login form | `app/page.tsx` |
++| CampusPass login and logout | `app/api/session/route.ts` |
++| Student and attendance API | `app/api/registry/route.ts` |
++| Role checks and application logic | `lib/registry.mjs` |
++| Database schema and migrations | `db/schema.ts`, `drizzle/` |
++| Attendance simulator | `public/demo/` |
+ 
+-React, TypeScript, Vinext, Cloudflare Workers/D1, Drizzle and face-api. This export is based on CampusPass Site version 2, source commit c3572e8ff7d4fd1a7f7cb07d505add7ecebe6393. It contains source and migrations, not a live database or credentials. The owner-specific digest was replaced with a deployment-time binding.
++## Local setup on Windows
+ 
+-## Local development
++Run the following in VS Code PowerShell from the repository root. For an existing copy, stop the dev server with Ctrl+C first. Skip the initial schema command if you already applied it.
+ 
+-Use Node.js 22.13+ (Node 24 recommended) and Git. From the repository root:
+-
+-```sh
+-npm ci
+-node --test tests/*.mjs
+-npm run build
++```powershell
++npm.cmd ci
++npm.cmd run build
+ node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_messy_beast.sql
+-npm run dev
+-```
+-
+-Apply the migration only once per fresh local database. Open the loopback URL printed by the dev server. The simulator is available at `/demo/index.html`. The registry has a loopback development-only fallback; hosted sign-in is provided by the Sites dispatch service. A failed sign-in is not bypassed in production.
+-
+-## Configuration and deployment
+-
+-- `DB`: provision a private Cloudflare D1 binding and apply the migration.
+-- `CAMPUSPASS_ADMIN_DIGEST`: set a private server-side binding to the SHA-256 hexadecimal digest of the lowercase, trimmed administrator account email. Without it no account is automatically granted admin access in production. The live site's original owner digest is not included.
+-- The existing app expects trusted Sites-injected identity headers. **Do not deploy the Worker directly on a public endpoint without replacing/integrating authentication and ensuring clients cannot forge those headers.** A GitHub push by itself does not deploy this application.
+-- Replace `public/portal.svg` with a QR for your new portal address if hosting elsewhere.
+-- Never commit credentials, local database files, face templates, student photographs or real records. Obtain permission and define retention and access controls before entering actual records.
+-
+-## Hardware and testing
+-
+-The current prototype uses a compatible Android Chrome phone with Web NFC/NDEF cards and a camera. External NFC readers/controllers require additional integration. Software logic was tested, but on-device NFC, live camera accuracy, spoof resistance and end-to-end classroom deployment have not been verified. Blink detection is not a complete anti-spoof guarantee. Keep a non-biometric fallback available; use synthetic records for demonstrations.
+-
+-## Framework and build reference
+-
+-### Vinext starter reference
+-
+-A clean full-stack starter running on [vinext](https://github.com/cloudflare/vinext), with optional Cloudflare D1 and Drizzle support.
+-
+-## Prerequisites
+-
+-- Node.js `>=22.13.0`
+-- Portable: Windows, macOS, or Linux; no Bash required
+-- Managed Linux: managed Linux runtime with Bash, `flock`, `curl`, `sha256sum`, and GNU `timeout`
+-- Git and `tar` (including Windows `tar.exe`) are required for publishing; portable publication does not require Bash
+-
+-## Sites Lifecycle
+-
+-The Sites initializer copies the shared starter and selects managed-linux only when `SITES_MANAGED_LINUX_CONTAINER=1`; otherwise it selects portable. It saves the selection only in ignored `.sites-runtime/execution-profile.json`. Both profiles copy/configure first, then use the plugin's separate `install-dependencies.mjs` step to measure installation independently. Edit source under `app/` and follow the Sites skill for installation, preview, builds, and publishing.
+-
+-Run `node <plugin-root>/scripts/configure-execution-profile.mjs` only when the profile is unknown for the current checkout and environment. Profile changes do not alter tracked source or require reinstalling otherwise-valid dependencies; restart an existing preview to use the new selection. Do not commit or upload `.sites-runtime/`.
+-
+-This starter does not use `wrangler.jsonc`.
+-
+-Publish archives outside the source checkout or under its ignored `outputs/` directory. Local `.env*`, `.dev.vars*`, TypeScript build state, and tool runtime directories are ignored; keep the hosting manifest, migrations, and authored scripts in source control.
+-
+-`install:ci` runs `npm ci` once against the shared lockfile, disables parent-workspace discovery, and includes required dev/optional dependencies despite production/omit settings. Sharp defaults to prebuilt binaries unless explicitly configured otherwise. Do not overlap installers.
+-
+-- **Portable:** Preserve host HOME, npm cache, registry, proxy, temporary paths, retry/concurrency settings, and lifecycle-script policy. Use `--prefer-offline --no-audit --no-fund`.
+-- **Managed Linux:** Use the existing project-local HOME/cache/tmp setup and Linux install lock, tarball preflight, and timeout. Restore the image-seeded npm cache only when its lockfile hash matches; retain network fallback. Builds keep their existing timeout. These helpers are not invoked by the portable profile.
+-
+-`scripts/sites-env.mjs` preserves the caller's HOME, npm cache, proxy, XDG, and temporary-directory configuration while defaulting Wrangler and Miniflare state to the checkout. If npm reports an unwritable cache, select a writable path with `npm_config_cache` for that install. The `dev` and `start` scripts also keep Wrangler logs inside the checkout. Generated `.sites-runtime/` and `.wrangler/` directories are disposable and ignored by Git.
+-
+-On portable, `npm run dev` uses `vinext dev` with HMR, starting at port 5173. Vinext records the running server in ignored `.vinext/` state, rejects an ordinary duplicate launch, and recovers stale state after a stopped process; exactly simultaneous starts can race. Pass `--port <port>` or `--hostname <host>` after `npm run dev --` when needed; keep portable previews on loopback.
+-
+-For managed Linux browser QA, follow the Sites skill's managed preview reference. The daemon runs the project's Vite dev script with `--host 0.0.0.0 --port 4173 --strictPort`; use the CLI's returned URL. The ignored local profile survives the daemon's cleared environment.
+-
+-The portable profile simulates ChatGPT sign-in only for loopback development requests. Visit `/signin-with-chatgpt?return_to=/` to sign in as `local_seedy` (`seedy@sites.test`, display name `Seedy`) and `/signout-with-chatgpt?return_to=/` to sign out. The development cookie preserves that identity across server restarts. Mock auth is disabled in the managed-linux profile and is not included in production builds; hosted authentication remains dispatch-owned.
+-
+-The Worker uses `vinext/server/fetch-handler`, including Vinext's config-aware image handling. After building, `npm start` runs that Worker locally through Wrangler on `127.0.0.1`, sharing `.wrangler/state` with dev preview and local D1 migrations; it does not deploy the site or simulate sign-in. Use the URL printed by the server. Pass `npm start -- --port <port>` to select a different built-preview port.
+-
+-Local previews use Miniflare's placeholder `Request.cf` metadata without a network lookup. Set `CLOUDFLARE_CF_FETCH_ENABLED=true` to opt into fetching preview metadata; this setting does not change hosted request metadata.
+-
+-Local tool usage metrics are disabled by default. Set `WRANGLER_SEND_METRICS=true` to opt in.
+-
+-## Included Shape
+-
+-- edit site code under `app/`
+-- `app/chatgpt-auth.ts` provides optional dispatch-owned ChatGPT sign-in helpers
+-- `.openai/hosting.json` declares optional Sites D1 and R2 bindings
+-- `vite.config.ts` simulates declared bindings for local development
+-- `worker/index.ts` is the production Worker entrypoint and preserves request-scoped connector bindings
+-- `scripts/vite/` contains the maintained Vite integrations and the vendored Sites plugin license
+-- `scripts/connector-preview/` contains the local connector preview Worker and session helpers
+-- the remaining `scripts/` files select execution profiles and run installation, development, and builds; the plugin's helpers orchestrate the Sites lifecycle
+-- `dist/` contains generated deployment output; `.vinext/`, `.wrangler/`, and `.sites-runtime/` contain ignored local tool state
+-- `db/index.ts` reads the D1 binding from the Cloudflare Worker environment
+-- `db/schema.ts` starts intentionally empty
+-- `@cloudflare/workers-types` provides Worker types; `cloudflare-env.d.ts` declares optional `DB`/`BUCKET` bindings—update these declarations if binding names change
+-- `examples/d1/` contains an optional D1 example surface
+-- `drizzle.config.ts` supports local migration generation when needed
+-
+-## Workspace Auth Headers
+-
+-Signed-in visitors receive both `oai-authenticated-user-id` and `oai-authenticated-user-email`. Private Sites require every visitor to sign in; public Sites may also have anonymous visitors, for whom neither header is present.
+-
+-The user ID is stable for the same user on the same Site and different across Sites. Use it as the durable user key; use email and name for display or contact purposes.
+-
+-SIWC-authenticated workspace sites may also receive `oai-authenticated-user-full-name` when the user's SIWC profile has a non-empty `name` claim. The full-name value is percent-encoded UTF-8 and is accompanied by `oai-authenticated-user-full-name-encoding: percent-encoded-utf-8`.
+-
+-Treat the full name as optional and fall back to email when it is absent:
+-
+-```tsx
+-import { headers } from "next/headers";
+-
+-export default async function Home() {
+-  const requestHeaders = await headers();
+-  const userId = requestHeaders.get("oai-authenticated-user-id");
+-  const email = requestHeaders.get("oai-authenticated-user-email");
+-  const encodedFullName = requestHeaders.get("oai-authenticated-user-full-name");
+-  const fullName =
+-    encodedFullName &&
+-    requestHeaders.get("oai-authenticated-user-full-name-encoding") ===
+-      "percent-encoded-utf-8"
+-      ? decodeURIComponent(encodedFullName)
+-      : null;
+-
+-  const displayName = fullName ?? email;
+-  // ...
+-}
++node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0001_campuspass_auth.sql
++npm.cmd run account:create -- admin@example.test admin
++npm.cmd run dev
+ ```
+ 
+-## Optional Dispatch-Owned ChatGPT Sign-In
+-
+-Import the ready-to-use helpers from `app/chatgpt-auth.ts` when the site needs optional or required ChatGPT sign-in:
+-
+-- Use `getChatGPTUser()` for optional signed-in UI.
+-- Use the returned `userId` as the stable user key for user-owned records; do not use email as a durable identifier.
+-- Use `requireChatGPTUser(returnTo)` for server-rendered pages that should send anonymous visitors through Sign in with ChatGPT.
+-- In a Server Component, start sign-in with `<a href={chatGPTSignInPath(returnTo)} target="_top">`. The auth helper module is server-only; do not import it into a Client Component.
+-- Do not use `fetch`, XHR, a client-side router, or a framework link that can prefetch the sign-in route. SIWC must start as a top-level navigation.
+-- Never request the AuthAPI authorization endpoint directly. The dispatch-owned `/signin-with-chatgpt` route must start the SIWC flow.
+-- Use `chatGPTSignOutPath(returnTo)` for browser sign-out links or actions.
+-- Pass a same-origin relative `returnTo` path for the destination after sign-in or sign-out. The helper validates and safely encodes it.
+-- Mark protected pages with `export const dynamic = "force-dynamic"` because they depend on per-request identity headers.
+-
+-Dispatch owns `/signin-with-chatgpt`, `/signout-with-chatgpt`, `/callback`, the OAuth cookies, and identity header injection. Do not implement app routes for those reserved paths. Routes that do not import and call the helper remain anonymous-compatible.
+-
+-SIWC establishes identity only; it does not prove workspace membership. Use the Sites hosting platform's access policy controls for workspace-wide restrictions, or enforce explicit server-side membership or allowlist checks.
+-
+-Use SIWC for account pages, user-specific dashboards, saved records, and write actions tied to the current ChatGPT user. Leave public content anonymous.
++Use the local address printed in the terminal and sign in with the email and password you chose. Apply each SQL migration once. The login migration adds tables and preserves existing student and attendance records. Use Node.js 22.13+.
+ 
+-## Local D1 migrations
++To test staff access, assign the staff email and role under **Access**. To test student access, enter the student's email on their record. Run `npm.cmd run account:create -- person@example.test member` in a second terminal for each person, using the exact linked email. The command prompts for a password without echoing it.
+ 
+-For a D1-backed local preview, generate SQL with `npm run db:generate`. Build once through the Sites skill's build entrypoint (or `npm run build` for standalone use) to generate `dist/server/wrangler.json`, rebuilding if bindings change. From the project root, apply each pending migration in order:
++## Testing
+ 
+-```sh
+-node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_example.sql
++```powershell
++node --test tests/*.mjs
+ ```
+ 
+-Replace the filename with the pending migration and `DB` with your D1 binding name if different. Use `.wrangler/state`, not `.wrangler/state/v3`; Wrangler adds the versioned directories. Do not replay migrations already applied locally. This updates only the preview database; publishing applies production migrations separately.
+-
+-## Diagnostic Commands
+-
+-- `npm run install:ci`: perform the one locked dependency install
+-- `npm run dev`: start the Vite/Vinext development server
+-- `npm run build`: build the deployable Sites artifact
+-- `npm run start`: preview the built Worker locally with D1/R2 support
+-- `npm run db:generate`: generate Drizzle migrations after schema changes
+-
+-When using the Sites plugin, follow its skill instructions for installation, builds, and publishing. These npm commands remain available for standalone use.
+-
+-The portable build runs Vinext directly without a host `timeout` command. The managed-linux build uses `scripts/build-verified.sh` and its existing `SITES_BUILD_TIMEOUT` setting.
+-
+-## Learn More
++The hosted application needs the same D1 migrations and a securely provisioned admin account. The provision command above only writes to the local D1 database. Set the QR code destination to the deployed portal URL before distributing cards.
+ 
+-- [vinext Documentation](https://github.com/cloudflare/vinext)
+-- [Drizzle D1 Guide](https://orm.drizzle.team/docs/get-started/d1-new)
++The browser-based NFC flow uses Web NFC on compatible Android devices. USB reader integration, real classroom camera verification, and end-to-end hardware testing remain pending. Use fictional records for project demonstrations.
+diff --git a/app/api/registry/route.ts b/app/api/registry/route.ts
+index 503d4c8..872dfbd 100644
+--- a/app/api/registry/route.ts
++++ b/app/api/registry/route.ts
+@@ -1,18 +1,16 @@
+ import { env } from 'cloudflare:workers'
+-import { getChatGPTUser } from '../../chatgpt-auth'
++import { portalUser } from '../../portal-session'
+ import { RegistryError, registry, digest } from '../../../lib/registry.mjs'
+ export const dynamic = 'force-dynamic'
+ const send=(value:unknown,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}})
+ export async function POST(req:Request) {
+   if(req.headers.get('x-campus')!=='portal'||!req.headers.get('content-type')?.startsWith('application/json')||req.headers.get('sec-fetch-site')==='cross-site')return send({error:'Use the CampusPass portal.'},403)
+   try{
+-    let user=await getChatGPTUser(), owner=env.CAMPUSPASS_ADMIN_DIGEST || ''
+-    if(process.env.NODE_ENV==='development'&&!user&&['localhost','127.0.0.1'].includes(new URL(req.url).hostname)){
+-      user={email:'preview@example.test',userId:'preview-local',displayName:'Local preview',fullName:null}
+-      owner=await digest(user.email)
+-    }
+-    if(!user)return send({error:'Sign in to open CampusPass.'},401)
+     if(!env.DB)return send({error:'Student records are temporarily unavailable.'},503)
++    const user=await portalUser(env.DB,req)
++    if(!user)return send({error:'Sign in to open CampusPass.'},401)
++    const admin=await env.DB.prepare('SELECT email FROM portal_accounts WHERE admin = 1').first<string>('email')
++    const owner=admin ? await digest(admin) : ''
+     if(Number(req.headers.get('content-length'))>195000)return send({error:'The photo is too large.'},413)
+     const s=await req.text()
+     if(s.length>195000)return send({error:'Request too large.'},413)
+diff --git a/app/api/session/route.ts b/app/api/session/route.ts
+new file mode 100644
+index 0000000..4ca3ca4
+--- /dev/null
++++ b/app/api/session/route.ts
+@@ -0,0 +1,59 @@
++import { env } from 'cloudflare:workers'
++import { digest } from '../../../lib/registry.mjs'
++import { newSessionToken, verifyPassword } from '../../../lib/password.mjs'
++import { sessionCookie, sessionSeconds, sessionToken } from '../../portal-session'
++
++const send = (body: object, status = 200, cookie?: string) => Response.json(body, {
++  status,
++  headers: { 'Cache-Control': 'no-store', ...(cookie ? { 'Set-Cookie': cookie } : {}) },
++})
++
++export async function POST(request: Request) {
++  if (request.headers.get('x-campus') !== 'portal' ||
++      request.headers.get('sec-fetch-site') === 'cross-site') {
++    return send({ error: 'Use the CampusPass portal.' }, 403)
++  }
++
++  const db = env.DB
++  if (!db) return send({ error: 'CampusPass database is unavailable.' }, 503)
++
++  try {
++    const raw = await request.text()
++    if (raw.length > 4096) return send({ error: 'Request too large.' }, 413)
++    const input = JSON.parse(raw)
++    const prior = sessionToken(request)
++    if (input?.action === 'logout') {
++      if (prior) await db.prepare('DELETE FROM portal_sessions WHERE token_hash = ?').bind(await digest(prior)).run()
++      return send({}, 200, sessionCookie(request))
++    }
++    if (input?.action !== 'login' || typeof input.email !== 'string' ||
++        typeof input.password !== 'string' || input.email.length > 180 ||
++        input.password.length < 12 || input.password.length > 256) {
++      return send({ error: 'Enter your CampusPass email and password.' }, 400)
++    }
++
++    const email = input.email.trim().toLowerCase()
++    const password = input.password
++    const now = Date.now()
++    const account = await db.prepare(
++      'UPDATE portal_accounts SET attempts = CASE WHEN retry_at <= ? THEN 1 ELSE attempts + 1 END, retry_at = CASE WHEN retry_at <= ? THEN ? ELSE retry_at END WHERE email = ? AND (retry_at <= ? OR attempts < 8) RETURNING id, password_hash',
++    ).bind(now, now, now + 10 * 60 * 1000, email, now)
++      .first<{ id: string, password_hash: string }>()
++    if (!account || !await verifyPassword(password, account.password_hash)) {
++      return send({ error: 'Sign-in failed. Check your details or try again later.' }, 401)
++    }
++
++    const token = newSessionToken()
++    const statements = [
++      db.prepare('UPDATE portal_accounts SET attempts = 0, retry_at = 0 WHERE id = ?').bind(account.id),
++      db.prepare('DELETE FROM portal_sessions WHERE expires_at <= ?').bind(now),
++      db.prepare('INSERT INTO portal_sessions (token_hash, account_id, expires_at) VALUES (?, ?, ?)')
++        .bind(await digest(token), account.id, now + sessionSeconds * 1000),
++    ]
++    if (prior) statements.push(db.prepare('DELETE FROM portal_sessions WHERE token_hash = ?').bind(await digest(prior)))
++    await db.batch(statements)
++    return send({}, 200, sessionCookie(request, token))
++  } catch {
++    return send({ error: 'Could not complete sign-in. Check the database setup and try again.' }, 500)
++  }
++}
+diff --git a/app/chatgpt-auth.ts b/app/chatgpt-auth.ts
+deleted file mode 100644
+index a0ae2ed..0000000
+--- a/app/chatgpt-auth.ts
++++ /dev/null
+@@ -1,90 +0,0 @@
+-import { headers } from "next/headers";
+-import { redirect } from "next/navigation";
+-
+-export type ChatGPTUser = {
+-  userId: string;
+-  displayName: string;
+-  email: string;
+-  fullName: string | null;
+-};
+-
+-const USER_ID_HEADER = "oai-authenticated-user-id";
+-const USER_EMAIL_HEADER = "oai-authenticated-user-email";
+-const USER_FULL_NAME_HEADER = "oai-authenticated-user-full-name";
+-const USER_FULL_NAME_ENCODING_HEADER =
+-  "oai-authenticated-user-full-name-encoding";
+-const PERCENT_ENCODED_UTF8 = "percent-encoded-utf-8";
+-const SIGN_IN_PATH = "/signin-with-chatgpt";
+-const SIGN_OUT_PATH = "/signout-with-chatgpt";
+-const CALLBACK_PATH = "/callback";
+-
+-export async function getChatGPTUser(): Promise<ChatGPTUser | null> {
+-  const requestHeaders = await headers();
+-  const userId = requestHeaders.get(USER_ID_HEADER);
+-  const email = requestHeaders.get(USER_EMAIL_HEADER);
+-  if (!userId || !email) return null;
+-
+-  const encodedFullName = requestHeaders.get(USER_FULL_NAME_HEADER);
+-  const fullName =
+-    encodedFullName &&
+-    requestHeaders.get(USER_FULL_NAME_ENCODING_HEADER) === PERCENT_ENCODED_UTF8
+-      ? safeDecodeURIComponent(encodedFullName)
+-      : null;
+-
+-  return {
+-    userId,
+-    displayName: fullName ?? email,
+-    email,
+-    fullName,
+-  };
+-}
+-
+-export async function requireChatGPTUser(
+-  returnTo: string,
+-): Promise<ChatGPTUser> {
+-  const user = await getChatGPTUser();
+-  if (user) return user;
+-
+-  redirect(chatGPTSignInPath(returnTo));
+-}
+-
+-export function chatGPTSignInPath(returnTo: string): string {
+-  const safeReturnTo = safeRelativeReturnPath(returnTo);
+-  return `${SIGN_IN_PATH}?return_to=${encodeURIComponent(safeReturnTo)}`;
+-}
+-
+-export function chatGPTSignOutPath(returnTo = "/"): string {
+-  const safeReturnTo = safeRelativeReturnPath(returnTo);
+-  return `${SIGN_OUT_PATH}?return_to=${encodeURIComponent(safeReturnTo)}`;
+-}
+-
+-function safeRelativeReturnPath(value: string): string {
+-  if (!value.startsWith("/") || value.startsWith("//")) return "/";
+-
+-  let url: URL;
+-  try {
+-    url = new URL(value, "https://app.local");
+-  } catch {
+-    return "/";
+-  }
+-  if (url.origin !== "https://app.local") return "/";
+-  if (isReservedAuthPath(url.pathname)) return "/";
+-
+-  return `${url.pathname}${url.search}${url.hash}`;
+-}
+-
+-function isReservedAuthPath(pathname: string): boolean {
+-  return (
+-    pathname === SIGN_IN_PATH ||
+-    pathname === SIGN_OUT_PATH ||
+-    pathname === CALLBACK_PATH
+-  );
+-}
+-
+-function safeDecodeURIComponent(value: string): string | null {
+-  try {
+-    return decodeURIComponent(value);
+-  } catch {
+-    return null;
+-  }
+-}
+diff --git a/app/page.tsx b/app/page.tsx
+index 82e008e..f1d56a7 100644
+--- a/app/page.tsx
++++ b/app/page.tsx
+@@ -18,6 +18,38 @@ async function api(op:string,data:Row={}){
+   if(!r.ok)throw Error(result.error||'Could not connect to student records.')
+   return result
+ }
++async function session(action: string, data: Row = {}) {
++  const response = await fetch('/api/session', {
++    method: 'POST',
++    headers: { 'Content-Type': 'application/json', 'X-Campus': 'portal' },
++    body: JSON.stringify({ action, ...data }),
++  })
++  if (!response.ok) {
++    const result = await response.json() as { error?: string }
++    throw Error(result.error || 'Could not update your session.')
++  }
++  window.location.reload()
++}
++function SignIn() {
++  const [busy, setBusy] = useState(false)
++  const [failure, setFailure] = useState('')
++  async function submit(event: FormEvent<HTMLFormElement>) {
++    const values = formData(event)
++    setFailure('')
++    setBusy(true)
++    try { await session('login', values) }
++    catch (cause) { setFailure(error(cause)); setBusy(false) }
++  }
++  return <section className="surface pad" style={{maxWidth:420,margin:'3rem auto'}}>
++    <h1>Sign in to CampusPass</h1>
++    <form className="stack space" onSubmit={submit}>
++      <Label name="email" label="Email" type="email" max={180} autoComplete="username" required/>
++      <Label name="password" label="Password" type="password" max={256} autoComplete="current-password" required/>
++      <Notice>{failure}</Notice>
++      <button className="primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
++    </form>
++  </section>
++}
+ function Notice({children,good=false}:{children:ReactNode,good?:boolean}){
+   return children?<div role="status" className={'notice '+(good?'good':'')}>{good?<CircleCheck/>:<CircleAlert/>}<span>{children}</span></div>:null
+ }
+@@ -49,6 +81,7 @@ export default function Portal(){
+  if(user?.role==='Student')tabs.push(['My dashboard',IdCard])
+  if(staff||user?.role==='Reader')tabs.push(['Attendance',ScanLine])
+  if(user?.role==='Admin')tabs.push(['Access',ShieldUser])
++ async function signOut(){try{await session('logout')}catch(cause){setErr(error(cause));setPanel('')}}
+  function navigate(t:string){setTab(t);setEditing(false);setRecord(null);setErr('');window.scrollTo(0,0)}
+  const load=useCallback(async(id:string)=>{try{setErr('');const data=await api('profile',{id});setRecord(data)}catch(e){setErr(error(e))}},[])
+  useEffect(()=>{if(user?.role==='Student')void load(user.id)},[user,load,revision])
+@@ -63,9 +96,10 @@ export default function Portal(){
+    {user&&<button className="account" onClick={()=>setPanel('Account')}><span className="avatar">{user.email[0].toUpperCase()}</span><span>{user.role==='Unlinked'?'Account':user.role}</span></button>}</div>
+   </div></header>
+   <main className="container">
+-    {err&&<div className="recover"><Notice>{err}</Notice><a className="btn" href="/signin-with-chatgpt?return_to=/" target="_top">Sign in</a><button onClick={()=>location.reload()}>Retry</button></div>}
++    {!user&&err==='Sign in to open CampusPass.'&&<SignIn/>}
++    {err&&err!=='Sign in to open CampusPass.'&&<div className="recover"><Notice>{err}</Notice><button onClick={()=>location.reload()}>Retry</button></div>}
+     {!user&&!err&&<Busy/>}
+-    {user?.role==='Unlinked'&&<div className="surface blank"><LockKeyhole size={38}/><h2>Your account is not linked</h2><p>Ask your college office to link {user.email} to your student record or assign your staff role.</p><a className="btn" href="/signout-with-chatgpt?return_to=/" target="_top">Switch account</a></div>}
++    {user?.role==='Unlinked'&&<div className="surface blank"><LockKeyhole size={38}/><h2>Your account is not linked</h2><p>Ask your college office to link {user.email} to your student record or assign your staff role.</p><button onClick={signOut}>Switch account</button></div>}
+     {staff&&tab==='Students'&&<div hidden={!!record}><Directory key={revision} manager={manager} user={user!} open={open} add={()=>setEditing(true)}/></div>}
+     {record&&<Profile s={record} manager={manager} student={user?.role==='Student'} back={()=>{setRecord(null);setErr('')}} edit={()=>setEditing(true)} refresh={()=>load(record.id)} notify={notify}/>}
+     {tab==='My dashboard'&&!record&&!err&&<Busy/>}
+@@ -75,7 +109,7 @@ export default function Portal(){
+   <footer className="container line"><span><LockKeyhole/> Private portal</span><a href="/demo/index.html">Try the simulator</a></footer>
+   {editing&&manager&&<Editor record={record||{}} close={()=>setEditing(false)} saved={saved}/>}
+   {panel==='QR'&&<Modal title="Student portal QR" close={()=>setPanel('')}><div className="qr"><img src="/portal.svg" alt="Scan to open CampusPass sign-in"/><h3>Scan to open CampusPass</h3><p>Sign in with the account linked to your record. The QR code contains only the portal address.</p><a className="btn primary" download="CampusPass-QR.svg" href="/portal.svg"><Download/>Save QR code</a></div></Modal>}
+-  {panel==='Account'&&<Modal title="Your account" close={()=>setPanel('')}><p>{user?.email}</p><h3 className="space">{user?.role} {user?.scope&&' · '+user.scope}</h3><a className="btn space" href="/signout-with-chatgpt?return_to=/" target="_top"><LogOut/>Sign out</a></Modal>}
++  {panel==='Account'&&<Modal title="Your account" close={()=>setPanel('')}><p>{user?.email}</p><h3 className="space">{user?.role} {user?.scope&&' · '+user.scope}</h3><button className="space" onClick={signOut}><LogOut/>Sign out</button></Modal>}
+   {toast&&<div className="toast" role="status"><CircleCheck/>{toast}</div>}
+  </>
+ }
+diff --git a/app/portal-session.ts b/app/portal-session.ts
+new file mode 100644
+index 0000000..60dfb66
+--- /dev/null
++++ b/app/portal-session.ts
+@@ -0,0 +1,26 @@
++import { digest } from '../lib/registry.mjs'
++
++const cookie = 'campuspass_session'
++export const sessionSeconds = 8 * 60 * 60
++
++export function sessionToken(request: Request) {
++  const entry = request.headers.get('cookie')?.split(';').map(part => part.trim())
++    .find(part => part.startsWith(cookie + '='))
++  const token = entry?.slice(cookie.length + 1)
++  return token && /^[a-f0-9]{64}$/.test(token) ? token : null
++}
++
++export function sessionCookie(request: Request, token = '') {
++  const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : ''
++  return cookie + '=' + token + '; Path=/; HttpOnly; SameSite=Strict; Max-Age='
++    + (token ? sessionSeconds : 0) + secure
++}
++
++export async function portalUser(db: D1Database, request: Request) {
++  const token = sessionToken(request)
++  if (!token) return null
++
++  return db.prepare(
++    'SELECT a.id AS userId, a.email FROM portal_sessions s JOIN portal_accounts a ON a.id = s.account_id WHERE s.token_hash = ? AND s.expires_at > ?',
++  ).bind(await digest(token), Date.now()).first<{ userId: string, email: string }>()
++}
+diff --git a/cloudflare-env.d.ts b/cloudflare-env.d.ts
+index 934b35b..856e090 100644
+--- a/cloudflare-env.d.ts
++++ b/cloudflare-env.d.ts
+@@ -1,7 +1,6 @@
+ declare namespace Cloudflare {
+   interface Env {
+     DB?: D1Database;
+-    CAMPUSPASS_ADMIN_DIGEST?: string;
+     BUCKET?: R2Bucket;
+   }
+ }
+diff --git a/db/schema.ts b/db/schema.ts
+index 58663f9..fe14cfa 100644
+--- a/db/schema.ts
++++ b/db/schema.ts
+@@ -1,3 +1,4 @@
++import { sql } from "drizzle-orm";
+ import { sqliteTable, text, integer, uniqueIndex, index } from "drizzle-orm/sqlite-core";
+ 
+ export const students = sqliteTable("students",{
+@@ -30,3 +31,18 @@ export const loans=sqliteTable("loans",{
+   id:text().primaryKey(), student:text().notNull().references(()=>students.id), title:text().notNull(),
+   book:text().notNull(), issued:text().notNull(), due:text().notNull(), returned:text()
+ },t=>[index("student_loans").on(t.student)]);
++
++export const portalAccounts = sqliteTable('portal_accounts', {
++  id: text().primaryKey(),
++  email: text().notNull().unique(),
++  passwordHash: text('password_hash').notNull(),
++  admin: integer().notNull().default(0),
++  attempts: integer().notNull().default(0),
++  retryAt: integer('retry_at').notNull().default(0),
++}, t => [uniqueIndex('portal_accounts_single_admin').on(t.admin).where(sql`${t.admin} = 1`)])
++
++export const portalSessions = sqliteTable('portal_sessions', {
++  tokenHash: text('token_hash').primaryKey(),
++  accountId: text('account_id').notNull().references(() => portalAccounts.id, { onDelete: 'cascade' }),
++  expiresAt: integer('expires_at').notNull(),
++}, t => [index('portal_sessions_account').on(t.accountId)])
+diff --git a/drizzle/0001_campuspass_auth.sql b/drizzle/0001_campuspass_auth.sql
+new file mode 100644
+index 0000000..648aeb5
+--- /dev/null
++++ b/drizzle/0001_campuspass_auth.sql
+@@ -0,0 +1,19 @@
++CREATE TABLE `portal_accounts` (
++	`id` text PRIMARY KEY NOT NULL,
++	`email` text NOT NULL,
++	`password_hash` text NOT NULL,
++	`admin` integer DEFAULT 0 NOT NULL,
++	`attempts` integer DEFAULT 0 NOT NULL,
++	`retry_at` integer DEFAULT 0 NOT NULL
++);
++--> statement-breakpoint
++CREATE UNIQUE INDEX `portal_accounts_email_unique` ON `portal_accounts` (`email`);--> statement-breakpoint
++CREATE UNIQUE INDEX `portal_accounts_single_admin` ON `portal_accounts` (`admin`) WHERE "portal_accounts"."admin" = 1;--> statement-breakpoint
++CREATE TABLE `portal_sessions` (
++	`token_hash` text PRIMARY KEY NOT NULL,
++	`account_id` text NOT NULL,
++	`expires_at` integer NOT NULL,
++	FOREIGN KEY (`account_id`) REFERENCES `portal_accounts`(`id`) ON UPDATE no action ON DELETE cascade
++);
++--> statement-breakpoint
++CREATE INDEX `portal_sessions_account` ON `portal_sessions` (`account_id`);
+\ No newline at end of file
+diff --git a/drizzle/meta/0001_snapshot.json b/drizzle/meta/0001_snapshot.json
+new file mode 100644
+index 0000000..641cfa9
+--- /dev/null
++++ b/drizzle/meta/0001_snapshot.json
+@@ -0,0 +1,703 @@
++{
++  "version": "6",
++  "dialect": "sqlite",
++  "id": "25dc5875-ad38-4330-97c1-29bafc14cd40",
++  "prevId": "54e07907-f488-4619-a88b-5862d31257ab",
++  "tables": {
++    "attendance": {
++      "name": "attendance",
++      "columns": {
++        "id": {
++          "name": "id",
++          "type": "text",
++          "primaryKey": true,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "student": {
++          "name": "student",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "session": {
++          "name": "session",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "entry": {
++          "name": "entry",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "exit": {
++          "name": "exit",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": false,
++          "autoincrement": false
++        }
++      },
++      "indexes": {
++        "one_per_session": {
++          "name": "one_per_session",
++          "columns": [
++            "student",
++            "session"
++          ],
++          "isUnique": true
++        }
++      },
++      "foreignKeys": {
++        "attendance_student_students_id_fk": {
++          "name": "attendance_student_students_id_fk",
++          "tableFrom": "attendance",
++          "tableTo": "students",
++          "columnsFrom": [
++            "student"
++          ],
++          "columnsTo": [
++            "id"
++          ],
++          "onDelete": "no action",
++          "onUpdate": "no action"
++        },
++        "attendance_session_sessions_id_fk": {
++          "name": "attendance_session_sessions_id_fk",
++          "tableFrom": "attendance",
++          "tableTo": "sessions",
++          "columnsFrom": [
++            "session"
++          ],
++          "columnsTo": [
++            "id"
++          ],
++          "onDelete": "no action",
++          "onUpdate": "no action"
++        }
++      },
++      "compositePrimaryKeys": {},
++      "uniqueConstraints": {},
++      "checkConstraints": {}
++    },
++    "challenges": {
++      "name": "challenges",
++      "columns": {
++        "actor": {
++          "name": "actor",
++          "type": "text",
++          "primaryKey": true,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "token": {
++          "name": "token",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "student": {
++          "name": "student",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "version": {
++          "name": "version",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "session": {
++          "name": "session",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "action": {
++          "name": "action",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "expires": {
++          "name": "expires",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        }
++      },
++      "indexes": {},
++      "foreignKeys": {},
++      "compositePrimaryKeys": {},
++      "uniqueConstraints": {},
++      "checkConstraints": {}
++    },
++    "loans": {
++      "name": "loans",
++      "columns": {
++        "id": {
++          "name": "id",
++          "type": "text",
++          "primaryKey": true,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "student": {
++          "name": "student",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "title": {
++          "name": "title",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "book": {
++          "name": "book",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "issued": {
++          "name": "issued",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "due": {
++          "name": "due",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "returned": {
++          "name": "returned",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": false,
++          "autoincrement": false
++        }
++      },
++      "indexes": {
++        "student_loans": {
++          "name": "student_loans",
++          "columns": [
++            "student"
++          ],
++          "isUnique": false
++        }
++      },
++      "foreignKeys": {
++        "loans_student_students_id_fk": {
++          "name": "loans_student_students_id_fk",
++          "tableFrom": "loans",
++          "tableTo": "students",
++          "columnsFrom": [
++            "student"
++          ],
++          "columnsTo": [
++            "id"
++          ],
++          "onDelete": "no action",
++          "onUpdate": "no action"
++        }
++      },
++      "compositePrimaryKeys": {},
++      "uniqueConstraints": {},
++      "checkConstraints": {}
++    },
++    "portal_accounts": {
++      "name": "portal_accounts",
++      "columns": {
++        "id": {
++          "name": "id",
++          "type": "text",
++          "primaryKey": true,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "email": {
++          "name": "email",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "password_hash": {
++          "name": "password_hash",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "admin": {
++          "name": "admin",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false,
++          "default": 0
++        },
++        "attempts": {
++          "name": "attempts",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false,
++          "default": 0
++        },
++        "retry_at": {
++          "name": "retry_at",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false,
++          "default": 0
++        }
++      },
++      "indexes": {
++        "portal_accounts_email_unique": {
++          "name": "portal_accounts_email_unique",
++          "columns": [
++            "email"
++          ],
++          "isUnique": true
++        },
++        "portal_accounts_single_admin": {
++          "name": "portal_accounts_single_admin",
++          "columns": [
++            "admin"
++          ],
++          "isUnique": true,
++          "where": "\"portal_accounts\".\"admin\" = 1"
++        }
++      },
++      "foreignKeys": {},
++      "compositePrimaryKeys": {},
++      "uniqueConstraints": {},
++      "checkConstraints": {}
++    },
++    "portal_sessions": {
++      "name": "portal_sessions",
++      "columns": {
++        "token_hash": {
++          "name": "token_hash",
++          "type": "text",
++          "primaryKey": true,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "account_id": {
++          "name": "account_id",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "expires_at": {
++          "name": "expires_at",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        }
++      },
++      "indexes": {
++        "portal_sessions_account": {
++          "name": "portal_sessions_account",
++          "columns": [
++            "account_id"
++          ],
++          "isUnique": false
++        }
++      },
++      "foreignKeys": {
++        "portal_sessions_account_id_portal_accounts_id_fk": {
++          "name": "portal_sessions_account_id_portal_accounts_id_fk",
++          "tableFrom": "portal_sessions",
++          "tableTo": "portal_accounts",
++          "columnsFrom": [
++            "account_id"
++          ],
++          "columnsTo": [
++            "id"
++          ],
++          "onDelete": "cascade",
++          "onUpdate": "no action"
++        }
++      },
++      "compositePrimaryKeys": {},
++      "uniqueConstraints": {},
++      "checkConstraints": {}
++    },
++    "portraits": {
++      "name": "portraits",
++      "columns": {
++        "student": {
++          "name": "student",
++          "type": "text",
++          "primaryKey": true,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "jpeg": {
++          "name": "jpeg",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "vector": {
++          "name": "vector",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": false,
++          "autoincrement": false
++        },
++        "consent": {
++          "name": "consent",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        }
++      },
++      "indexes": {},
++      "foreignKeys": {
++        "portraits_student_students_id_fk": {
++          "name": "portraits_student_students_id_fk",
++          "tableFrom": "portraits",
++          "tableTo": "students",
++          "columnsFrom": [
++            "student"
++          ],
++          "columnsTo": [
++            "id"
++          ],
++          "onDelete": "no action",
++          "onUpdate": "no action"
++        }
++      },
++      "compositePrimaryKeys": {},
++      "uniqueConstraints": {},
++      "checkConstraints": {}
++    },
++    "roles": {
++      "name": "roles",
++      "columns": {
++        "email": {
++          "name": "email",
++          "type": "text",
++          "primaryKey": true,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "role": {
++          "name": "role",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "scope": {
++          "name": "scope",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        }
++      },
++      "indexes": {},
++      "foreignKeys": {},
++      "compositePrimaryKeys": {},
++      "uniqueConstraints": {},
++      "checkConstraints": {}
++    },
++    "sessions": {
++      "name": "sessions",
++      "columns": {
++        "id": {
++          "name": "id",
++          "type": "text",
++          "primaryKey": true,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "subject": {
++          "name": "subject",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "dept": {
++          "name": "dept",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "batch": {
++          "name": "batch",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "section": {
++          "name": "section",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "room": {
++          "name": "room",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "start": {
++          "name": "start",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "end": {
++          "name": "end",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        }
++      },
++      "indexes": {
++        "by_start": {
++          "name": "by_start",
++          "columns": [
++            "start"
++          ],
++          "isUnique": false
++        },
++        "room_slot": {
++          "name": "room_slot",
++          "columns": [
++            "room",
++            "start"
++          ],
++          "isUnique": true
++        }
++      },
++      "foreignKeys": {},
++      "compositePrimaryKeys": {},
++      "uniqueConstraints": {},
++      "checkConstraints": {}
++    },
++    "students": {
++      "name": "students",
++      "columns": {
++        "id": {
++          "name": "id",
++          "type": "text",
++          "primaryKey": true,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "name": {
++          "name": "name",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "reg": {
++          "name": "reg",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "admission": {
++          "name": "admission",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": false,
++          "autoincrement": false
++        },
++        "email": {
++          "name": "email",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": false,
++          "autoincrement": false
++        },
++        "dept": {
++          "name": "dept",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "course": {
++          "name": "course",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "batch": {
++          "name": "batch",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "section": {
++          "name": "section",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "state": {
++          "name": "state",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "graduated": {
++          "name": "graduated",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": false,
++          "autoincrement": false
++        },
++        "details": {
++          "name": "details",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "fees": {
++          "name": "fees",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "paid": {
++          "name": "paid",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "card": {
++          "name": "card",
++          "type": "text",
++          "primaryKey": false,
++          "notNull": false,
++          "autoincrement": false
++        },
++        "version": {
++          "name": "version",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        },
++        "updated": {
++          "name": "updated",
++          "type": "integer",
++          "primaryKey": false,
++          "notNull": true,
++          "autoincrement": false
++        }
++      },
++      "indexes": {
++        "students_reg_unique": {
++          "name": "students_reg_unique",
++          "columns": [
++            "reg"
++          ],
++          "isUnique": true
++        },
++        "students_admission_unique": {
++          "name": "students_admission_unique",
++          "columns": [
++            "admission"
++          ],
++          "isUnique": true
++        },
++        "students_email_unique": {
++          "name": "students_email_unique",
++          "columns": [
++            "email"
++          ],
++          "isUnique": true
++        },
++        "students_card_unique": {
++          "name": "students_card_unique",
++          "columns": [
++            "card"
++          ],
++          "isUnique": true
++        },
++        "by_cohort": {
++          "name": "by_cohort",
++          "columns": [
++            "dept",
++            "batch",
++            "section",
++            "state"
++          ],
++          "isUnique": false
++        },
++        "by_name": {
++          "name": "by_name",
++          "columns": [
++            "name"
++          ],
++          "isUnique": false
++        }
++      },
++      "foreignKeys": {},
++      "compositePrimaryKeys": {},
++      "uniqueConstraints": {},
++      "checkConstraints": {}
++    }
++  },
++  "views": {},
++  "enums": {},
++  "_meta": {
++    "schemas": {},
++    "tables": {},
++    "columns": {}
++  },
++  "internal": {
++    "indexes": {}
++  }
++}
+\ No newline at end of file
+diff --git a/drizzle/meta/_journal.json b/drizzle/meta/_journal.json
+index b86ea9b..96f1ee5 100644
+--- a/drizzle/meta/_journal.json
++++ b/drizzle/meta/_journal.json
+@@ -8,6 +8,13 @@
+       "when": 1798006013786,
+       "tag": "0000_messy_beast",
+       "breakpoints": true
++    },
++    {
++      "idx": 1,
++      "version": "6",
++      "when": 1798038575863,
++      "tag": "0001_campuspass_auth",
++      "breakpoints": true
+     }
+   ]
+ }
+\ No newline at end of file
+diff --git a/lib/password.mjs b/lib/password.mjs
+new file mode 100644
+index 0000000..11dbf2e
+--- /dev/null
++++ b/lib/password.mjs
+@@ -0,0 +1,25 @@
++const encoder = new TextEncoder()
++const hex = bytes => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
++const random = size => crypto.getRandomValues(new Uint8Array(size))
++
++export const newSessionToken = () => hex(random(32))
++
++export async function passwordHash(password, salt = hex(random(16))) {
++  const input = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits'])
++  const bits = await crypto.subtle.deriveBits({
++    name: 'PBKDF2',
++    hash: 'SHA-256',
++    salt: encoder.encode(salt),
++    iterations: 600000,
++  }, input, 256)
++  return salt + ':' + hex(new Uint8Array(bits))
++}
++
++export async function verifyPassword(password, stored) {
++  const actual = await passwordHash(password, stored.split(':', 1)[0])
++  let difference = stored.length ^ actual.length
++  for (let i = 0; i < actual.length; i++) {
++    difference |= actual.charCodeAt(i) ^ stored.charCodeAt(i)
++  }
++  return difference === 0
++}
+diff --git a/package.json b/package.json
+index 170db67..be2e529 100644
+--- a/package.json
++++ b/package.json
+@@ -11,7 +11,8 @@
+     "build": "node scripts/run-framework.mjs build",
+     "start": "node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js dev --config dist/server/wrangler.json --local --persist-to .wrangler/state --ip 127.0.0.1 --inspector-port 0",
+     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
+-    "db:generate": "drizzle-kit generate"
++    "db:generate": "drizzle-kit generate",
++    "account:create": "node scripts/create-portal-account.mjs"
+   },
+   "dependencies": {
+     "@base-ui/react": "^1.7.0",
+diff --git a/scripts/create-portal-account.mjs b/scripts/create-portal-account.mjs
+new file mode 100644
+index 0000000..f65fb16
+--- /dev/null
++++ b/scripts/create-portal-account.mjs
+@@ -0,0 +1,60 @@
++import { execFileSync } from 'node:child_process'
++import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
++import { tmpdir } from 'node:os'
++import { join } from 'node:path'
++import { createInterface } from 'node:readline/promises'
++import { Writable } from 'node:stream'
++import { randomUUID } from 'node:crypto'
++import { passwordHash } from '../lib/password.mjs'
++
++const [inputEmail, role = 'member'] = process.argv.slice(2)
++const email = inputEmail?.trim().toLowerCase()
++if (!email || email.length > 180 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !['admin', 'member'].includes(role)) {
++  console.error('Usage: npm run account:create -- person@example.com admin|member')
++  process.exit(1)
++}
++if (!process.stdin.isTTY) {
++  console.error('Run this command in an interactive terminal.')
++  process.exit(1)
++}
++
++const hidden = new Writable({ write(_chunk, _encoding, callback) { callback() } })
++const terminal = createInterface({ input: process.stdin, output: hidden, terminal: true })
++terminal.on('SIGINT', () => process.exit(130))
++let password
++try {
++  process.stderr.write('CampusPass password (12–256 characters, hidden): ')
++  password = await terminal.question('')
++  process.stderr.write('\nConfirm password (hidden): ')
++  const confirmation = await terminal.question('')
++  if (password.length < 12 || password.length > 256 || password !== confirmation) {
++    console.error('\nPasswords must match and contain 12–256 characters.')
++    process.exitCode = 1
++  }
++} finally {
++  terminal.close()
++  process.stderr.write('\n')
++}
++
++if (!process.exitCode) {
++  const quote = value => "'" + value.replaceAll("'", "''") + "'"
++  const scratch = mkdtempSync(join(tmpdir(), 'campuspass-account-'))
++  try {
++    const sql = 'INSERT INTO portal_accounts (id, email, password_hash, admin) VALUES ('
++      + [quote(randomUUID()), quote(email), quote(await passwordHash(password)), Number(role === 'admin')].join(', ')
++      + ');\n'
++    const file = join(scratch, 'account.sql')
++    writeFileSync(file, sql, { mode: 0o600 })
++    execFileSync(process.execPath, [
++      '--import', './scripts/sites-env.mjs', './node_modules/wrangler/bin/wrangler.js',
++      'd1', 'execute', 'DB', '--local', '--config', 'dist/server/wrangler.json',
++      '--persist-to', '.wrangler/state', '--file', file,
++    ], { stdio: 'inherit' })
++    console.log('CampusPass account created for ' + email)
++  } catch {
++    console.error('Account creation failed. Apply the login migration and check for an existing account.')
++    process.exitCode = 1
++  } finally {
++    rmSync(scratch, { recursive: true, force: true })
++  }
++}
+diff --git a/scripts/vite/sites-vite-plugin.ts b/scripts/vite/sites-vite-plugin.ts
+index 2ece1b9..86c0f54 100644
+--- a/scripts/vite/sites-vite-plugin.ts
++++ b/scripts/vite/sites-vite-plugin.ts
+@@ -1,22 +1,9 @@
+ // Vendored from @openai/sites-vite-plugin 0.2.0 (openai/sites#9).
+ // See sites-vite-plugin.LICENSE for the upstream MIT license.
+ import { access, cp, mkdir, rm } from "node:fs/promises";
+-import type { IncomingMessage, ServerResponse } from "node:http";
+ import { resolve } from "node:path";
+ import type { Plugin } from "vite";
+ 
+-const localUserId = "local_seedy";
+-const localEmail = "seedy@sites.test";
+-const localFullName = "Seedy";
+-const localCookieName = "__sites_local_auth";
+-const localHosts = new Set(["localhost", "127.0.0.1", "::1"]);
+-const localAddresses = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
+-const authPaths = new Set([
+-  "/signin-with-chatgpt",
+-  "/signout-with-chatgpt",
+-  "/callback",
+-]);
+-
+ async function exists(path: string): Promise<boolean> {
+   try {
+     await access(path);
+@@ -29,7 +16,7 @@ async function exists(path: string): Promise<boolean> {
+   }
+ }
+ 
+-export function sites({ mockAuth = true } = {}): Plugin {
++export function sites(): Plugin {
+   let root = process.cwd();
+   let command: "build" | "serve" = "build";
+ 
+@@ -39,137 +26,6 @@ export function sites({ mockAuth = true } = {}): Plugin {
+       root = config.root;
+       command = config.command;
+     },
+-    configureServer(server) {
+-      if (!mockAuth) return;
+-      const secure = Boolean(server.config.server.https);
+-
+-      server.config.logger.info(`Sites local sign-in: ${localEmail}`);
+-      server.middlewares.use((request, response, next) => {
+-        for (const name of Object.keys(request.headers)) {
+-          if (name.startsWith("oai-authenticated-user-")) {
+-            removeHeader(request, name);
+-          }
+-        }
+-
+-        let authority: URL;
+-        let url: URL;
+-        try {
+-          authority = new URL(
+-            `${secure ? "https" : "http"}://${request.headers.host}`,
+-          );
+-          url = new URL(request.url ?? "/", authority);
+-        } catch {
+-          if (authPaths.has((request.url ?? "/").split("?")[0])) {
+-            respond(response, 403);
+-          } else {
+-            next();
+-          }
+-          return;
+-        }
+-
+-        const hostname = authority.hostname
+-          .replace(/^\[|\]$/g, "")
+-          .toLowerCase();
+-        if (
+-          !localHosts.has(hostname) ||
+-          !localAddresses.has(request.socket.remoteAddress ?? "") ||
+-          url.origin !== authority.origin
+-        ) {
+-          if (authPaths.has(url.pathname)) respond(response, 403);
+-          else next();
+-          return;
+-        }
+-
+-        const cookies = (request.headers.cookie ?? "")
+-          .split(";")
+-          .map((cookie) => cookie.trim())
+-          .filter(Boolean);
+-        const signInCookies = cookies
+-          .filter((cookie) => cookie.startsWith(`${localCookieName}=`))
+-          .map((cookie) => cookie.slice(localCookieName.length + 1));
+-        const applicationCookies = cookies.filter(
+-          (cookie) => !cookie.startsWith(`${localCookieName}=`),
+-        );
+-        if (applicationCookies.length !== cookies.length) {
+-          removeHeader(request, "cookie");
+-          if (applicationCookies.length) {
+-            setHeader(request, "cookie", applicationCookies.join("; "));
+-          }
+-        }
+-
+-        if (url.pathname === "/callback") {
+-          respond(response, 501);
+-          return;
+-        }
+-
+-        const signIn = url.pathname === "/signin-with-chatgpt";
+-        const signOut = url.pathname === "/signout-with-chatgpt";
+-        if (!signIn && !signOut) {
+-          if (signInCookies.length === 1 && signInCookies[0] === "1") {
+-            setHeader(request, "oai-authenticated-user-id", localUserId);
+-            setHeader(request, "oai-authenticated-user-email", localEmail);
+-            setHeader(
+-              request,
+-              "oai-authenticated-user-full-name",
+-              localFullName,
+-            );
+-            setHeader(
+-              request,
+-              "oai-authenticated-user-full-name-encoding",
+-              "percent-encoded-utf-8",
+-            );
+-          }
+-          next();
+-          return;
+-        }
+-
+-        if (
+-          (request.headers.origin && request.headers.origin !== url.origin) ||
+-          request.headers["sec-fetch-site"] === "cross-site"
+-        ) {
+-          respond(response, 403);
+-          return;
+-        }
+-
+-        if (
+-          request.headers["next-router-prefetch"] !== undefined ||
+-          request.headers["x-middleware-prefetch"] === "1" ||
+-          [request.headers.purpose, request.headers["sec-purpose"]].some(
+-            (value) =>
+-              typeof value === "string" &&
+-              value
+-                .split(/[;,]/)
+-                .some((part) => part.trim().toLowerCase() === "prefetch"),
+-          )
+-        ) {
+-          respond(response, 204);
+-          return;
+-        }
+-
+-        if (
+-          request.method !== "GET" &&
+-          (!signOut || request.method !== "POST")
+-        ) {
+-          response.setHeader("Allow", signIn ? "GET" : "GET, POST");
+-          respond(response, 405);
+-          return;
+-        }
+-
+-        response.statusCode = request.method === "POST" ? 303 : 302;
+-        response.setHeader("Cache-Control", "private, no-store");
+-        response.setHeader(
+-          "Location",
+-          safeReturn(url.searchParams.get("return_to")),
+-        );
+-        response.setHeader(
+-          "Set-Cookie",
+-          `${localCookieName}=${signIn ? "1" : ""}; Path=/; ${
+-            signOut ? "Max-Age=0; " : ""
+-          }HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}`,
+-        );
+-        response.end();
+-      });
+-    },
+     async closeBundle() {
+       if (command !== "build") return;
+ 
+@@ -189,42 +45,3 @@ export function sites({ mockAuth = true } = {}): Plugin {
+     },
+   };
+ }
+-
+-function removeHeader(request: IncomingMessage, name: string): void {
+-  delete request.headers[name];
+-  for (let index = request.rawHeaders.length - 2; index >= 0; index -= 2) {
+-    if (request.rawHeaders[index]?.toLowerCase() === name) {
+-      request.rawHeaders.splice(index, 2);
+-    }
+-  }
+-}
+-
+-function setHeader(
+-  request: IncomingMessage,
+-  name: string,
+-  value: string,
+-): void {
+-  removeHeader(request, name);
+-  request.headers[name] = value;
+-  request.rawHeaders.push(name, value);
+-}
+-
+-function respond(response: ServerResponse, status: number): void {
+-  response.statusCode = status;
+-  response.setHeader("Cache-Control", "private, no-store");
+-  response.end();
+-}
+-
+-function safeReturn(value: string | null): string {
+-  if (!value?.startsWith("/") || value.startsWith("//")) return "/";
+-
+-  try {
+-    const url = new URL(value, "http://localhost");
+-    if (url.origin !== "http://localhost" || authPaths.has(url.pathname)) {
+-      return "/";
+-    }
+-    return `${url.pathname}${url.search}${url.hash}`;
+-  } catch {
+-    return "/";
+-  }
+-}
+diff --git a/vite.config.ts b/vite.config.ts
+index c4b4b73..2dc7530 100644
+--- a/vite.config.ts
++++ b/vite.config.ts
+@@ -54,7 +54,7 @@ export default defineConfig(async ({ command }) => {
+     },
+     plugins: [
+       vinext(),
+-      sites({ mockAuth: !managedLinux }),
++      sites(),
+       connectorPreview(),
+       cloudflare({
+         viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] },

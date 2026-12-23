@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { sqliteTable, text, integer, uniqueIndex, index } from "drizzle-orm/sqlite-core";
 
 export const students = sqliteTable("students",{
@@ -30,3 +31,18 @@ export const loans=sqliteTable("loans",{
   id:text().primaryKey(), student:text().notNull().references(()=>students.id), title:text().notNull(),
   book:text().notNull(), issued:text().notNull(), due:text().notNull(), returned:text()
 },t=>[index("student_loans").on(t.student)]);
+
+export const portalAccounts = sqliteTable('portal_accounts', {
+  id: text().primaryKey(),
+  email: text().notNull().unique(),
+  passwordHash: text('password_hash').notNull(),
+  admin: integer().notNull().default(0),
+  attempts: integer().notNull().default(0),
+  retryAt: integer('retry_at').notNull().default(0),
+}, t => [uniqueIndex('portal_accounts_single_admin').on(t.admin).where(sql`${t.admin} = 1`)])
+
+export const portalSessions = sqliteTable('portal_sessions', {
+  tokenHash: text('token_hash').primaryKey(),
+  accountId: text('account_id').notNull().references(() => portalAccounts.id, { onDelete: 'cascade' }),
+  expiresAt: integer('expires_at').notNull(),
+}, t => [index('portal_sessions_account').on(t.accountId)])
